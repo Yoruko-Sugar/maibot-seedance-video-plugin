@@ -96,16 +96,24 @@ class SeedanceVideoPlugin(MaiBotPlugin):
         self._service: VideoService | None = None
         self._media_resolver: MediaResolver | None = None
         self._router: VideoCommandRouter | None = None
+        self._readiness_error = "运行时尚未初始化"
 
     async def on_load(self) -> None:
         await self._refresh_model_tasks(validate=False)
-        await self._initialize_runtime()
+        try:
+            await self._initialize_runtime()
+        except Exception as exc:
+            self._readiness_error = f"初始化失败：{exc}"
+            self.ctx.logger.error("Seedance 视频工坊初始化失败：%s", exc, exc_info=True)
 
     async def _initialize_runtime(self) -> None:
+        self._readiness_error = "正在初始化"
         if not self.config.plugin.enabled:
+            self._readiness_error = "插件已在配置中禁用"
             self.ctx.logger.warning("Seedance 视频工坊已在配置中禁用")
             return
         if not str(self.config.apimart.api_key).strip():
+            self._readiness_error = "未配置 API Mart API Key，请在插件配置页填写并保存"
             self.ctx.logger.error("Seedance 视频工坊缺少 API Mart API Key，暂不初始化生成服务")
             return
         await self._refresh_model_tasks(validate=bool(self.config.prompt_optimizer.prompt_optimizer_enabled))
@@ -127,6 +135,7 @@ class SeedanceVideoPlugin(MaiBotPlugin):
         self._service = service
         self._media_resolver = media_resolver
         self._router = VideoCommandRouter(self, repository, service, jobs, delivery, media_resolver)
+        self._readiness_error = ""
         resumed = jobs.resume()
         self.ctx.logger.info(
             "Seedance 视频工坊已加载：data=%s resumed=%s optimizer_model=%s",
@@ -159,7 +168,11 @@ class SeedanceVideoPlugin(MaiBotPlugin):
             await self._refresh_model_tasks(validate=False)
         if scope == CONFIG_RELOAD_SCOPE_SELF:
             await self._shutdown_runtime()
-            await self._initialize_runtime()
+            try:
+                await self._initialize_runtime()
+            except Exception as exc:
+                self._readiness_error = f"配置更新后初始化失败：{exc}"
+                self.ctx.logger.error("Seedance 视频工坊配置更新后初始化失败：%s", exc, exc_info=True)
         self.ctx.logger.info("Seedance 视频工坊配置已刷新：scope=%s version=%s", scope, version)
 
     async def _refresh_model_tasks(self, *, validate: bool) -> None:
@@ -197,8 +210,9 @@ class SeedanceVideoPlugin(MaiBotPlugin):
     async def handle_video_command(self, **kwargs: Any) -> tuple[bool, str, bool]:
         stream_id = str(kwargs.get("stream_id") or "")
         if self._router is None:
-            await self.ctx.send.text("⚠️ 视频插件未就绪，请确认已启用插件并填写 API Mart API Key。", stream_id)
-            return False, "插件未初始化", True
+            message = self._not_ready_message()
+            await self.ctx.send.text(f"⚠️ {message}", stream_id)
+            return False, message, True
         message = kwargs.get("message")
         context = CommandContext(
             stream_id=stream_id,
@@ -227,7 +241,7 @@ class SeedanceVideoPlugin(MaiBotPlugin):
         if not self.config.prompt_optimizer.semantic_tool_enabled:
             return False, "自然语言视频功能未启用"
         if self._service is None or self._repository is None or self._delivery is None or self._media_resolver is None:
-            return False, "视频插件未就绪"
+            return False, self._not_ready_message()
         try:
             action = str(kwargs.get("action") or "")
             stream_id = str(kwargs.get("stream_id") or kwargs.get("chat_id") or "")
@@ -373,7 +387,7 @@ class SeedanceVideoPlugin(MaiBotPlugin):
     @API("video_generate", description="提交 Seedance 视频任务并返回本地任务 ID。", version="1", public=True)
     async def api_video_generate(self, prompt: str, stream_id: str, requester_id: str, **kwargs: Any) -> Dict[str, Any]:
         if self._service is None:
-            return {"success": False, "error": "视频插件未就绪"}
+            return {"success": False, "error": self._not_ready_message()}
         try:
             parameters = dict(kwargs)
             parameters.update(action=str(kwargs.get("action") or "generate"), description=prompt)
@@ -401,7 +415,7 @@ class SeedanceVideoPlugin(MaiBotPlugin):
     @API("video_task_get", description="查询 Seedance 视频任务状态和结果。", version="1", public=True)
     async def api_video_task_get(self, task_id: str) -> Dict[str, Any]:
         if self._client is None:
-            return {"success": False, "error": "视频插件未就绪"}
+            return {"success": False, "error": self._not_ready_message()}
         try:
             snapshot = await self._client.get_task(task_id)
             return {
@@ -414,6 +428,10 @@ class SeedanceVideoPlugin(MaiBotPlugin):
         except Exception as exc:
             self.ctx.logger.error("外部 API 查询视频任务失败：%s", exc, exc_info=True)
             return {"success": False, "error": str(exc)}
+
+    def _not_ready_message(self) -> str:
+        reason = self._readiness_error.strip() or "运行时服务未初始化"
+        return f"视频插件未就绪：{reason}"
 
 
 def _string_list(value: Any) -> List[str]:

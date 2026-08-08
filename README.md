@@ -30,6 +30,8 @@ pip install -r requirements.txt
 api_key = "YOUR_API_KEY"
 ```
 
+若自然语言 Tool 返回“视频插件未就绪：未配置 API Mart API Key”，说明 Tool 已加载，但供应商运行时尚未启动。请在插件配置页保存 API Key；配置热更新会自动重新初始化，无需重新安装插件。
+
 插件数据保存在 MaiBot 分配的 `data/plugins/maibot-community.seedance-video-plugin/` 中，不写入插件源码目录。
 
 ## 指令
