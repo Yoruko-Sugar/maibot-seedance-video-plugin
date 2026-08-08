@@ -33,7 +33,7 @@ STATUS_LABELS = {
 HELP_RECORDS = [
     "视频插件帮助大全\n所有付费任务提交后在后台运行，完成后自动发回当前聊天。也可以直接用自然语言提出请求。",
     "/视频 生成 <描述>\n生成一段视频。示例：/视频 生成 雨夜霓虹街道，一只橘猫低机位奔跑 --时长 8 --比例 9:16",
-    "/视频 图生 <描述>\n引用图片或在指令中附 HTTPS 图片 URL，让图片动起来。",
+    "/视频 图生 <描述>\n同一条消息附图、引用图片或附 HTTPS 图片 URL，让图片动起来。",
     "/视频 首帧 <描述>\n引用一张图片作为严格首帧；比例自动使用 adaptive。",
     "/视频 首尾帧 <描述>\n引用含两张图片的消息或提供两个 URL，按出现顺序作为首帧和尾帧。",
     "/视频 续作 [任务ID] <描述>\n接着已完成视频继续做。省略 ID 时使用当前用户在本聊天最近完成的视频；优先尾帧续作。",
@@ -116,7 +116,12 @@ class VideoCommandRouter:
 
     async def _submit_operation(self, context: CommandContext, operation: VideoOperation, argument: str) -> str:
         prompt, options = self._parse_options(argument)
-        media = await self.media_resolver.resolve(text=argument, message=context.message, stream_id=context.stream_id)
+        media = await self.media_resolver.resolve(
+            text=argument,
+            message=context.message,
+            triggering_message_id=self._message_id(context.message),
+            stream_id=context.stream_id,
+        )
         request = self._base_request(operation, prompt, options)
         request.image_urls = media["image_urls"]
         request.video_urls = media["video_urls"]

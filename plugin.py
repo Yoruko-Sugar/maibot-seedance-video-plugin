@@ -127,7 +127,7 @@ class SeedanceVideoPlugin(MaiBotPlugin):
         delivery = DeliveryService(self, repository, client)
         jobs = VideoJobManager(self, repository, client, delivery)
         service = VideoService(self, repository, client, planner, jobs)
-        media_resolver = MediaResolver(self)
+        media_resolver = MediaResolver(self, client)
         self._repository = repository
         self._client = client
         self._delivery = delivery
@@ -342,9 +342,13 @@ class SeedanceVideoPlugin(MaiBotPlugin):
             video_urls=_string_list(kwargs.get("video_urls")),
             audio_urls=_string_list(kwargs.get("audio_urls")),
         )
-        source_message_id = str(kwargs.get("source_message_id") or "")
-        if source_message_id and self._media_resolver is not None:
-            media = await self._media_resolver.resolve(source_message_id=source_message_id, stream_id=stream_id)
+        if self._media_resolver is not None:
+            media = await self._media_resolver.resolve(
+                text=prompt,
+                triggering_message_id=str(kwargs.get("msg_id") or kwargs.get("triggering_message_id") or ""),
+                source_message_id=str(kwargs.get("source_message_id") or ""),
+                stream_id=stream_id,
+            )
             request.image_urls.extend(media["image_urls"])
             request.video_urls.extend(media["video_urls"])
             request.audio_urls.extend(media["audio_urls"])

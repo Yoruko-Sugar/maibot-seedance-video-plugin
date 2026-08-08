@@ -62,6 +62,26 @@ class ApiMartClient:
             raise ApiMartProtocolError("提交响应缺少 task_id", error_type="protocol_error")
         return task_id
 
+    async def upload_image(self, content: bytes, *, filename: str, content_type: str) -> str:
+        """上传聊天图片并返回可用于视频生成的临时 HTTPS URL。"""
+
+        try:
+            response = await self._client.post(
+                "/v1/uploads/images",
+                files={"file": (filename, content, content_type)},
+                headers=self._auth_headers(),
+            )
+        except (httpx.ConnectError, httpx.ReadTimeout, httpx.WriteError, httpx.RemoteProtocolError) as exc:
+            raise ApiMartServerError("上传视频参考图片时网络异常", error_type="network_error") from exc
+        payload = self._decode_response(response)
+        data = payload.get("data", payload)
+        if not isinstance(data, dict):
+            raise ApiMartProtocolError("图片上传响应不是对象", error_type="protocol_error")
+        url = str(data.get("url") or "").strip()
+        if not url.startswith("https://"):
+            raise ApiMartProtocolError("图片上传响应缺少 HTTPS URL", error_type="protocol_error")
+        return url
+
     async def get_task(self, task_id: str) -> TaskSnapshot:
         """查询并规范化供应商任务快照。"""
 
@@ -115,10 +135,13 @@ class ApiMartClient:
                 return bytes(chunks), response.headers.get("content-type", "")
 
     def _headers(self) -> Dict[str, str]:
+        return {**self._auth_headers(), "Content-Type": "application/json"}
+
+    def _auth_headers(self) -> Dict[str, str]:
         api_key = str(self.config.api_key).strip()
         if not api_key:
             raise ApiMartAuthenticationError("API Mart API Key 未配置", error_type="authentication_error")
-        return {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+        return {"Authorization": f"Bearer {api_key}"}
 
     def _decode_response(self, response: httpx.Response) -> Dict[str, Any]:
         retry_after = response.headers.get("retry-after")

@@ -36,6 +36,24 @@ async def test_submit_extracts_task_id() -> None:
 
 
 @pytest.mark.asyncio
+async def test_upload_image_uses_multipart_and_returns_url() -> None:
+    async def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/v1/uploads/images"
+        assert request.headers["authorization"] == "Bearer secret"
+        assert request.headers["content-type"].startswith("multipart/form-data;")
+        assert b"reference.png" in request.content
+        return httpx.Response(200, json={"url": "https://upload.apimart.ai/reference.png"})
+
+    client = ApiMartClient(config(), transport=httpx.MockTransport(handler))
+    try:
+        url = await client.upload_image(b"image-content", filename="reference.png", content_type="image/png")
+    finally:
+        await client.close()
+
+    assert url == "https://upload.apimart.ai/reference.png"
+
+
+@pytest.mark.asyncio
 async def test_processing_is_valid_status() -> None:
     async def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"code": 200, "data": {"status": "processing", "progress": 63}})
@@ -122,4 +140,3 @@ async def test_402_maps_to_payment_error() -> None:
             await client.submit(GenerationRequest(prompt="测试"))
     finally:
         await client.close()
-
