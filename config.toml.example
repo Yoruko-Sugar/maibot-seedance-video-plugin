@@ -1,6 +1,6 @@
 [plugin]
 enabled = true
-config_version = "0.2.1"
+config_version = "0.2.2"
 allow_private_chat = true
 allow_group_chat = true
 
@@ -48,7 +48,8 @@ daily_jobs_per_user = 5
 max_prompt_chars = 4000
 
 [delivery]
-video_mode = "file_url"
+message_type = "video"
+transfer_mode = "url"
 mov_as_file = true
 send_report = true
 send_last_frame = false

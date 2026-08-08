@@ -6,12 +6,13 @@ from config_models import SeedanceVideoPluginConfig
 def test_default_config_matches_minimax_h3_constraints() -> None:
     config = SeedanceVideoPluginConfig()
 
-    assert config.plugin.config_version == "0.2.1"
+    assert config.plugin.config_version == "0.2.2"
     assert config.apimart.model == "MiniMax-H3"
     assert config.generation.resolution == "768P"
     assert config.generation.size == "16:9"
     assert config.generation.ffmpeg_executable == ""
-    assert config.delivery.video_mode == "file_url"
+    assert config.delivery.message_type == "video"
+    assert config.delivery.transfer_mode == "url"
 
 
 @pytest.mark.parametrize("legacy_resolution", ["480p", "720p"])

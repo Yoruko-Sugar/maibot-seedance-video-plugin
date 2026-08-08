@@ -68,36 +68,47 @@ class DeliveryService:
         url = str(result.get("video_url") or "").strip()
         if not url:
             raise RuntimeError("供应商结果没有 video_url")
-        mode = str(self.plugin.config.delivery.video_mode)
+        message_type = str(self.plugin.config.delivery.message_type)
+        transfer_mode = str(self.plugin.config.delivery.transfer_mode)
         mime_type = str(result.get("mime_type") or "video/mp4")
         suffix = ".mov" if mime_type == "video/quicktime" or _url_suffix(url) == ".mov" else ".mp4"
         if suffix == ".mov" and self.plugin.config.delivery.mov_as_file:
-            mode = "file_url"
+            message_type = "file"
+        mode = f"{message_type}_{transfer_mode}"
         filename = self._build_filename(job, suffix)
         try:
-            if mode == "file_url":
+            if mode == "video_url":
+                send_result = await self.plugin.ctx.send.custom("video", {"url": url}, stream_id)
+            elif mode == "file_url":
                 send_result = await self.plugin.ctx.send.custom(
                     "file",
                     {"url": url, "name": filename, "mime_type": mime_type},
                     stream_id,
                 )
-            elif mode == "file_base64":
+            elif mode in {"video_base64", "file_base64"}:
                 video_bytes, response_mime = await self.client.download(
                     url,
                     max_bytes=int(self.plugin.config.delivery.base64_max_bytes),
                     timeout_seconds=float(self.plugin.config.delivery.download_timeout_seconds),
                 )
                 encoded = b64encode(video_bytes).decode("ascii")
-                send_result = await self.plugin.ctx.send.custom(
-                    "file",
-                    {
-                        "url": f"base64://{encoded}",
-                        "name": filename,
-                        "size": len(video_bytes),
-                        "mime_type": response_mime or mime_type,
-                    },
-                    stream_id,
-                )
+                if mode == "video_base64":
+                    send_result = await self.plugin.ctx.send.custom(
+                        "video",
+                        {"binary_data_base64": encoded},
+                        stream_id,
+                    )
+                else:
+                    send_result = await self.plugin.ctx.send.custom(
+                        "file",
+                        {
+                            "url": f"base64://{encoded}",
+                            "name": filename,
+                            "size": len(video_bytes),
+                            "mime_type": response_mime or mime_type,
+                        },
+                        stream_id,
+                    )
             else:
                 raise ValueError(f"不支持的视频发送模式：{mode}")
             if not send_succeeded(send_result):

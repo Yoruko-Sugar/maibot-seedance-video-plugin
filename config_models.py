@@ -19,7 +19,7 @@ class PluginSectionConfig(PluginConfigBase):
         json_schema_extra={"label": "启用插件", "order": 1},
     )
     config_version: str = Field(
-        default="0.2.1",
+        default="0.2.2",
         description="配置文件版本。",
         json_schema_extra={"label": "配置版本", "disabled": True, "order": 2},
     )
@@ -316,46 +316,51 @@ class DeliveryConfig(PluginConfigBase):
     __ui_icon__: ClassVar[str] = "send"
     __ui_order__: ClassVar[int] = 6
 
-    video_mode: Literal["file_url", "file_base64"] = Field(
-        default="file_url",
-        description="视频结果使用 URL 文件或 Base64 文件发送。当前 MaiBot 没有原生视频组件。",
-        json_schema_extra={"label": "视频发送模式", "ui_type": "select", "order": 1},
+    message_type: Literal["video", "file"] = Field(
+        default="video",
+        description="使用 QQ 原生视频消息或普通文件消息发送结果。",
+        json_schema_extra={"label": "消息类型", "ui_type": "select", "order": 1},
+    )
+    transfer_mode: Literal["url", "base64"] = Field(
+        default="url",
+        description="由平台读取视频 URL，或由插件下载后以 Base64 发送。",
+        json_schema_extra={"label": "传输方式", "ui_type": "select", "order": 2},
     )
     mov_as_file: bool = Field(
         default=True,
         description="MOV 结果始终作为文件发送。",
-        json_schema_extra={"label": "MOV 作为文件", "order": 2},
+        json_schema_extra={"label": "MOV 作为文件", "order": 3},
     )
     send_report: bool = Field(
         default=True,
         description="发送视频前是否发送一条完成报告。",
-        json_schema_extra={"label": "发送完成报告", "order": 3},
+        json_schema_extra={"label": "发送完成报告", "order": 4},
     )
     send_last_frame: bool = Field(
         default=False,
         description="生成完成后是否发送供应商返回的尾帧。",
-        json_schema_extra={"label": "发送尾帧", "order": 4},
+        json_schema_extra={"label": "发送尾帧", "order": 5},
     )
     base64_max_bytes: int = Field(
         default=50 * 1024 * 1024,
         ge=1024,
         le=500 * 1024 * 1024,
-        description="Base64 文件发送允许的最大字节数。",
-        json_schema_extra={"label": "Base64 大小上限", "order": 5},
+        description="Base64 视频或文件发送允许的最大字节数。",
+        json_schema_extra={"label": "Base64 大小上限", "order": 6},
     )
     download_timeout_seconds: int = Field(
         default=180,
         ge=10,
         le=900,
         description="下载视频或尾帧的超时时间。",
-        json_schema_extra={"label": "下载超时（秒）", "order": 6},
+        json_schema_extra={"label": "下载超时（秒）", "order": 7},
     )
     forward_segment_chars: int = Field(
         default=1800,
         ge=200,
         le=5000,
         description="帮助和历史聊天记录的单节点长度。",
-        json_schema_extra={"label": "聊天记录分段长度", "order": 7},
+        json_schema_extra={"label": "聊天记录分段长度", "order": 8},
     )
 
 
