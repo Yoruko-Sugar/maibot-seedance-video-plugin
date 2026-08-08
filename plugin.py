@@ -28,13 +28,20 @@ from .seedance_video.storage import VideoRepository
 
 
 TOOL_DESCRIPTION = (
-    "视频工作台：根据当前用户的明确要求生成、续作、延长或编辑视频，也可查询状态、历史和重发结果。"
+    "【唯一产物】动态视频文件。根据当前用户的明确要求生成、续作、延长或编辑视频，也可查询视频任务。"
     "付费生成在后台运行，完成后自动发送到当前聊天。\n\n"
-    "应调用：用户明确说做/生成视频、让图片动起来、参考素材做视频、接着上一段继续做、"
-    "向前或向后延长、删除/增加/修改视频内容、查询刚才任务、查看历史或重发结果。\n"
-    "不要调用：只讨论或评价视频；询问模型知识；假设性表达；明确说不要生成；转述他人请求。\n"
-    "‘刚才的视频/上一段’不需要猜任务 ID，source_job_id 可留空，由插件在当前聊天中查找当前用户最近完成任务。"
-    "‘这个视频’应提供 source_message_id 或依赖当前引用消息。每次必须传当前用户消息的 msg_id 防止重复扣费。"
+    "【调用前提】用户最终明确想得到视频、动画、动态画面或 MV，或明确要求让图片动起来、续做/延长/编辑已有视频。"
+    "必须依据最终产物判断，不能只因出现‘生成、制作、创作、图片、音乐’等词调用。\n"
+    "【与其他媒体工具的边界】静态图片、照片、海报、封面交给生图工具；独立歌曲、音乐、歌词、音效交给声音工具。"
+    "‘画一张专辑封面’不是视频；‘生成一首歌’不是视频；‘猫唱歌的视频’和‘让图片唱歌/动起来’是视频，"
+    "需要视频内声音时设置 generate_audio=true，不要再调用声音工具。‘用这首歌做视频’只调用本工具并引用音频素材。\n"
+    "【歧义处理】‘做一段雨夜氛围’等未说明最终媒介的请求不要调用，应先询问要图片、视频还是声音。"
+    "‘写首歌并制作 MV’等多个独立付费产物不得同时创建任务，应先确认分步执行。默认一条消息只调用一个付费媒体生成工具。\n"
+    "【操作选择】generate=文生视频；animate_image=让当前或引用图片动起来；reference_generate=参考图片/视频/音频做视频；"
+    "continue_video=续做最近视频；extend_video=向前或向后延长；edit_video=修改已有视频。"
+    "‘刚才的视频/上一段’不需要猜任务 ID，source_job_id 可留空。当前消息附件和引用素材由插件依据 msg_id 自动读取，"
+    "不要猜 source_message_id。每次必须传当前提出请求的用户消息 msg_id，防止重复扣费。\n"
+    "【禁止调用】只讨论、评价或询问能力；假设性表达；否定请求；转述他人请求；只有素材但没有生成要求；当前消息已成功创建任务。"
 )
 
 TOOL_PARAMETERS = {
@@ -52,17 +59,17 @@ TOOL_PARAMETERS = {
             "show_history",
             "show_help",
         ],
-        "description": "需要执行的视频工作台操作。",
+        "description": "按用户最终想得到的视频操作选择；不得用 generate 代替图片或独立音频生成。",
         "required": True,
     },
-    "description": {"type": "string", "description": "完整保留用户意图的自然语言描述。"},
+    "description": {"type": "string", "description": "完整保留用户对视频画面、动作、镜头和声音轨道的要求。"},
     "msg_id": {
         "type": "string",
         "description": "触发操作的当前用户消息 ID，用于阻止重复任务和重复发送。",
         "required": True,
     },
     "source_job_id": {"type": "string", "description": "明确指定的本地 vid_ 任务 ID，可为空。"},
-    "source_message_id": {"type": "string", "description": "当前引用的素材消息 ID，可为空。"},
+    "source_message_id": {"type": "string", "description": "仅在用户明确给出素材消息 ID 时填写；普通附图或引用图片留空。"},
     "direction": {
         "type": "string",
         "enum": ["auto", "forward", "backward"],
@@ -74,7 +81,7 @@ TOOL_PARAMETERS = {
     "duration": {"type": "integer", "description": "4–30 秒，自动时长使用 -1。"},
     "size": {"type": "string", "description": "adaptive、16:9、4:3、1:1、3:4、9:16 或 21:9。"},
     "resolution": {"type": "string", "enum": ["480p", "720p"], "description": "输出分辨率。"},
-    "generate_audio": {"type": "boolean", "description": "是否生成声音轨道。"},
+    "generate_audio": {"type": "boolean", "description": "是否生成视频内声音轨道；不代表生成一首可独立发送的歌曲。"},
     "watermark": {"type": "boolean", "description": "是否添加 AI 生成水印。"},
     "output_format": {"type": "string", "enum": ["mp4", "mov"], "description": "输出格式。"},
 }
