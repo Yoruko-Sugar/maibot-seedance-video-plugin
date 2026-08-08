@@ -1,0 +1,58 @@
+[plugin]
+enabled = true
+config_version = "0.1.0"
+allow_private_chat = true
+allow_group_chat = true
+
+[apimart]
+base_url = "https://api.apimart.ai"
+api_key = ""
+model = "doubao-seedance-2.5"
+connect_timeout_seconds = 10
+request_timeout_seconds = 30
+generation_timeout_seconds = 1800
+poll_interval_seconds = 6
+max_poll_errors = 5
+completed_result_grace_seconds = 120
+
+[prompt_optimizer]
+semantic_tool_enabled = true
+prompt_optimizer_enabled = true
+llm_task_name = "utils"
+temperature = 0.3
+max_tokens = 4096
+llm_timeout_seconds = 90
+failure_mode = "abort"
+optimize_command_prompts = true
+
+[generation]
+duration = 5
+size = "adaptive"
+resolution = "720p"
+generate_audio = true
+watermark = false
+output_format = "mp4"
+return_last_frame = true
+web_search = false
+
+[permissions]
+access_mode = "public"
+global_admin_ids = []
+user_whitelist = []
+group_whitelist = []
+
+[limits]
+max_concurrent_jobs = 2
+max_active_jobs_per_stream = 1
+user_cooldown_seconds = 60
+daily_jobs_per_user = 5
+max_prompt_chars = 4000
+
+[delivery]
+video_mode = "file_url"
+mov_as_file = true
+send_report = true
+send_last_frame = false
+base64_max_bytes = 52428800
+download_timeout_seconds = 180
+forward_segment_chars = 1800

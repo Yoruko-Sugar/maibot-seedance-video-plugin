@@ -1,0 +1,42 @@
+{
+  "manifest_version": 2,
+  "version": "0.1.0",
+  "name": "Seedance 视频工坊",
+  "description": "基于 API Mart Seedance 2.5 的视频生成插件，支持自然语言生成、续作、延长、编辑、异步恢复和结果重发。",
+  "author": {
+    "name": "Yoruko",
+    "url": "https://github.com/Yoruko-Sugar"
+  },
+  "license": "AGPL-3.0-or-later",
+  "urls": {
+    "repository": "https://github.com/Yoruko-Sugar/maibot-seedance-video-plugin",
+    "homepage": "https://github.com/Yoruko-Sugar/maibot-seedance-video-plugin",
+    "documentation": "https://github.com/Yoruko-Sugar/maibot-seedance-video-plugin#readme",
+    "issues": "https://github.com/Yoruko-Sugar/maibot-seedance-video-plugin/issues"
+  },
+  "changelog": "CHANGELOG.md",
+  "host_application": {
+    "min_version": "1.1.4",
+    "max_version": "1.99.99"
+  },
+  "sdk": {
+    "min_version": "2.7.1",
+    "max_version": "2.99.99"
+  },
+  "dependencies": [],
+  "capabilities": [
+    "llm.generate",
+    "llm.get_available_models",
+    "message.get_by_id",
+    "send.custom",
+    "send.forward",
+    "send.image",
+    "send.text"
+  ],
+  "i18n": {
+    "default_locale": "zh-CN",
+    "supported_locales": ["zh-CN"]
+  },
+  "id": "maibot-community.seedance-video-plugin"
+}
+
