@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 from enum import Enum
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 import json
 
 from .errors import ApiMartProtocolError
@@ -13,8 +13,7 @@ from .errors import ApiMartProtocolError
 VENDOR_IN_PROGRESS_STATUSES = {"submitted", "pending", "processing"}
 VENDOR_TERMINAL_STATUSES = {"completed", "failed", "cancelled"}
 ALLOWED_SIZES = {"adaptive", "16:9", "4:3", "1:1", "3:4", "9:16", "21:9"}
-ALLOWED_RESOLUTIONS = {"480p", "720p"}
-ALLOWED_OUTPUT_FORMATS = {"mp4", "mov"}
+ALLOWED_RESOLUTIONS = {"768P", "2K"}
 
 
 class VideoOperation(str, Enum):
@@ -25,13 +24,11 @@ class VideoOperation(str, Enum):
     FIRST_FRAME = "first_frame"
     FIRST_LAST_FRAME = "first_last_frame"
     CONTINUE_FROM_LAST_FRAME = "continue_from_last_frame"
-    EDIT_VIDEO = "edit_video"
-    EXTEND_VIDEO = "extend_video"
 
 
 @dataclass
 class ImageWithRole:
-    """带 Seedance 角色语义的图片。"""
+    """带 MiniMax H3 角色语义的图片。"""
 
     url: str
     role: str
@@ -51,19 +48,13 @@ class GenerationRequest:
     summary: str = ""
     duration: int = 5
     size: str = "adaptive"
-    resolution: str = "720p"
-    generate_audio: bool = True
+    resolution: str = "768P"
     watermark: bool = False
-    output_format: str = "mp4"
-    seed: Optional[int] = None
-    return_last_frame: bool = True
-    web_search: bool = False
     image_urls: List[str] = field(default_factory=list)
     image_with_roles: List[ImageWithRole] = field(default_factory=list)
     video_urls: List[str] = field(default_factory=list)
     audio_urls: List[str] = field(default_factory=list)
     source_job_id: str = ""
-    extend_direction: str = "auto"
 
     def validate(self, *, max_prompt_chars: int = 4000) -> None:
         """执行供应商约束和业务语义校验。"""
@@ -74,20 +65,18 @@ class GenerationRequest:
             raise ValueError("视频描述不能为空")
         if len(self.prompt) > max_prompt_chars:
             raise ValueError(f"视频描述不能超过 {max_prompt_chars} 个字符")
-        if self.duration != -1 and not 4 <= self.duration <= 30:
-            raise ValueError("视频时长必须为 4–30 秒，或使用 -1 自动时长")
+        if not 4 <= self.duration <= 15:
+            raise ValueError("MiniMax H3 视频时长必须为 4–15 秒")
         if self.size not in ALLOWED_SIZES:
             raise ValueError(f"不支持的视频比例：{self.size}")
         if self.resolution not in ALLOWED_RESOLUTIONS:
-            raise ValueError("Seedance 2.5 仅支持 480p 或 720p")
-        if self.output_format not in ALLOWED_OUTPUT_FORMATS:
-            raise ValueError("视频格式仅支持 mp4 或 mov")
-        if len(self.image_urls) + len(self.image_with_roles) > 30:
-            raise ValueError("参考图片最多 30 张")
-        if len(self.video_urls) > 10:
-            raise ValueError("参考视频最多 10 个")
-        if len(self.audio_urls) > 10:
-            raise ValueError("参考音频最多 10 段")
+            raise ValueError("MiniMax H3 仅支持 768P 或 2K")
+        if len(self.image_urls) + len(self.image_with_roles) > 9:
+            raise ValueError("MiniMax H3 图片素材最多 9 张")
+        if len(self.video_urls) > 3:
+            raise ValueError("MiniMax H3 参考视频最多 3 个")
+        if len(self.audio_urls) > 3:
+            raise ValueError("MiniMax H3 参考音频最多 3 段")
         for url in [*self.image_urls, *self.video_urls, *self.audio_urls]:
             _validate_media_url(url)
         for image in self.image_with_roles:
@@ -95,22 +84,16 @@ class GenerationRequest:
         roles = [image.role for image in self.image_with_roles]
         if roles.count("first_frame") > 1 or roles.count("last_frame") > 1:
             raise ValueError("首帧和尾帧各最多一张")
+        frame_roles = {"first_frame", "last_frame"}.intersection(roles)
+        reference_roles = "reference_image" in roles
+        if frame_roles and (self.image_urls or reference_roles or self.video_urls or self.audio_urls):
+            raise ValueError("MiniMax H3 首尾帧素材不能与参考图片、视频或音频混用")
+        if self.audio_urls and not (self.image_urls or reference_roles or self.video_urls):
+            raise ValueError("MiniMax H3 参考音频不能单独使用，必须搭配参考图片或视频")
         self._validate_operation_constraints(roles)
         self._validate_prompt_references()
 
     def _validate_operation_constraints(self, roles: List[str]) -> None:
-        if self.operation == VideoOperation.EDIT_VIDEO:
-            if not self.video_urls:
-                raise ValueError("编辑视频必须提供一个参考视频")
-            if self.size != "adaptive" or self.duration != -1:
-                raise ValueError("视频编辑必须使用自适应比例和自动时长")
-        if self.operation == VideoOperation.EXTEND_VIDEO:
-            if not self.video_urls:
-                raise ValueError("延长视频必须提供一个参考视频")
-            if self.size != "adaptive":
-                raise ValueError("视频延长必须使用自适应比例")
-            if self.extend_direction not in {"auto", "forward", "backward"}:
-                raise ValueError("延长方向必须为 auto、forward 或 backward")
         if self.operation in {
             VideoOperation.FIRST_FRAME,
             VideoOperation.FIRST_LAST_FRAME,
@@ -122,6 +105,8 @@ class GenerationRequest:
                 raise ValueError("首帧和首尾帧任务必须使用自适应比例")
         if self.operation == VideoOperation.FIRST_LAST_FRAME and "last_frame" not in roles:
             raise ValueError("首尾帧任务必须提供 last_frame")
+        if self.operation == VideoOperation.REFERENCE_TO_VIDEO and not self.has_media:
+            raise ValueError("参考生成必须提供图片、视频或音频素材")
         if self.operation == VideoOperation.TEXT_TO_VIDEO and self.has_media:
             raise ValueError("纯文生视频请求不能包含参考素材")
 
@@ -146,15 +131,12 @@ class GenerationRequest:
             "model": model,
             "prompt": self.prompt,
             "resolution": self.resolution,
-            "size": self.size,
             "duration": self.duration,
-            "generate_audio": self.generate_audio,
             "watermark": self.watermark,
-            "output_format": self.output_format,
-            "return_last_frame": self.return_last_frame,
         }
-        if self.seed is not None:
-            payload["seed"] = self.seed
+        has_frame_role = any(image.role in {"first_frame", "last_frame"} for image in self.image_with_roles)
+        if not has_frame_role:
+            payload["aspect_ratio"] = "16:9" if self.size == "adaptive" and not self.has_media else self.size
         if self.image_urls:
             payload["image_urls"] = list(self.image_urls)
         if self.image_with_roles:
@@ -163,8 +145,6 @@ class GenerationRequest:
             payload["video_urls"] = list(self.video_urls)
         if self.audio_urls:
             payload["audio_urls"] = list(self.audio_urls)
-        if self.web_search:
-            payload["tools"] = [{"type": "web_search"}]
         return payload
 
     def to_json(self) -> str:
@@ -175,6 +155,15 @@ class GenerationRequest:
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> GenerationRequest:
         values = dict(data)
+        for obsolete in {
+            "generate_audio",
+            "output_format",
+            "seed",
+            "return_last_frame",
+            "web_search",
+            "extend_direction",
+        }:
+            values.pop(obsolete, None)
         values["operation"] = VideoOperation(str(values.get("operation") or VideoOperation.TEXT_TO_VIDEO.value))
         values["image_with_roles"] = [
             item if isinstance(item, ImageWithRole) else ImageWithRole(**item)
@@ -238,4 +227,3 @@ def _validate_media_url(url: str) -> None:
     value = str(url).strip()
     if not value.startswith(("https://", "asset://")):
         raise ValueError("参考素材必须使用 HTTPS URL 或 asset:// 私域素材 ID")
-

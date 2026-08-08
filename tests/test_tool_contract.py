@@ -19,7 +19,11 @@ def test_video_tool_declares_cross_media_boundaries() -> None:
     assert "未说明最终媒介" in tool_description
 
 
-def test_video_audio_parameter_is_not_independent_song_generation() -> None:
+def test_video_tool_only_exposes_h3_supported_generation_actions() -> None:
     tool_parameters = _constant("TOOL_PARAMETERS")
     assert isinstance(tool_parameters, dict)
-    assert "不代表生成一首可独立发送的歌曲" in tool_parameters["generate_audio"]["description"]
+    assert "generate_audio" not in tool_parameters
+    assert "output_format" not in tool_parameters
+    assert "extend_video" not in tool_parameters["action"]["enum"]
+    assert "edit_video" not in tool_parameters["action"]["enum"]
+    assert tool_parameters["resolution"]["enum"] == ["768P", "2K"]

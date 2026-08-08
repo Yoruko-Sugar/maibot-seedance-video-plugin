@@ -1,4 +1,4 @@
-"""Seedance 视频工坊领域异常。"""
+"""MiniMax H3 视频工坊领域异常。"""
 
 from typing import Optional
 
@@ -78,4 +78,3 @@ class UsageLimitError(SeedanceVideoError):
 
 class JobNotFoundError(SeedanceVideoError):
     """找不到本地任务。"""
-

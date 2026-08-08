@@ -15,7 +15,7 @@ def config() -> SimpleNamespace:
     return SimpleNamespace(
         base_url="https://api.apimart.ai",
         api_key="secret",
-        model="doubao-seedance-2.5",
+        model="MiniMax-H3",
         connect_timeout_seconds=10,
         request_timeout_seconds=30,
     )
@@ -25,7 +25,7 @@ def config() -> SimpleNamespace:
 async def test_submit_extracts_task_id() -> None:
     async def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.path == "/v1/videos/generations"
-        assert json.loads(request.content)["model"] == "doubao-seedance-2.5"
+        assert json.loads(request.content)["model"] == "MiniMax-H3"
         return httpx.Response(200, json={"code": 200, "data": [{"status": "submitted", "task_id": "task_1"}]})
 
     client = ApiMartClient(config(), transport=httpx.MockTransport(handler))

@@ -1,4 +1,4 @@
-"""Seedance 视频工坊配置模型。"""
+"""MiniMax H3 视频工坊配置模型。"""
 
 from typing import ClassVar, List, Literal
 
@@ -14,11 +14,11 @@ class PluginSectionConfig(PluginConfigBase):
 
     enabled: bool = Field(
         default=True,
-        description="是否启用 Seedance 视频工坊。",
+        description="是否启用 MiniMax H3 视频工坊。",
         json_schema_extra={"label": "启用插件", "order": 1},
     )
     config_version: str = Field(
-        default="0.1.1",
+        default="0.2.0",
         description="配置文件版本。",
         json_schema_extra={"label": "配置版本", "disabled": True, "order": 2},
     )
@@ -56,9 +56,9 @@ class ApiMartConfig(PluginConfigBase):
             "order": 2,
         },
     )
-    model: Literal["doubao-seedance-2.5"] = Field(
-        default="doubao-seedance-2.5",
-        description="固定使用 Seedance 2.5。",
+    model: Literal["MiniMax-H3"] = Field(
+        default="MiniMax-H3",
+        description="固定使用 MiniMax H3。",
         json_schema_extra={"label": "模型标识", "disabled": True, "order": 3},
     )
     connect_timeout_seconds: int = Field(
@@ -174,44 +174,43 @@ class GenerationConfig(PluginConfigBase):
     duration: int = Field(
         default=5,
         ge=4,
-        le=30,
-        description="默认输出时长。编辑任务会强制使用自动时长。",
+        le=15,
+        description="MiniMax H3 默认输出时长。",
         json_schema_extra={"label": "默认时长（秒）", "order": 1},
     )
     size: Literal["adaptive", "16:9", "4:3", "1:1", "3:4", "9:16", "21:9"] = Field(
-        default="adaptive",
-        description="默认视频宽高比。",
+        default="16:9",
+        description="默认视频宽高比；首尾帧生成时由图片决定。",
         json_schema_extra={"label": "默认比例", "ui_type": "select", "order": 2},
     )
-    resolution: Literal["480p", "720p"] = Field(
-        default="720p",
-        description="Seedance 2.5 仅支持 480p 和 720p。",
+    resolution: Literal["768P", "2K"] = Field(
+        default="768P",
+        description="MiniMax H3 支持 768P 和 2K，默认 768P 以降低试错成本。",
         json_schema_extra={"label": "默认分辨率", "ui_type": "select", "order": 3},
-    )
-    generate_audio: bool = Field(
-        default=True,
-        description="是否默认生成声音轨道。",
-        json_schema_extra={"label": "默认生成声音", "order": 4},
     )
     watermark: bool = Field(
         default=False,
         description="是否默认添加 AI 生成水印。",
-        json_schema_extra={"label": "默认添加水印", "order": 5},
+        json_schema_extra={"label": "默认添加水印", "order": 4},
     )
-    output_format: Literal["mp4", "mov"] = Field(
-        default="mp4",
-        description="默认视频封装格式。",
-        json_schema_extra={"label": "默认格式", "ui_type": "select", "order": 6},
+    ffmpeg_executable: str = Field(
+        default="",
+        description="可选的 FFmpeg 绝对路径；留空时使用插件依赖自带的 FFmpeg。",
+        json_schema_extra={"label": "自定义 FFmpeg 路径", "order": 5},
     )
-    return_last_frame: bool = Field(
-        default=True,
-        description="默认返回尾帧，供自然语言续作使用。",
-        json_schema_extra={"label": "默认返回尾帧", "order": 7},
+    continuation_video_max_bytes: int = Field(
+        default=100 * 1024 * 1024,
+        ge=1024 * 1024,
+        le=500 * 1024 * 1024,
+        description="续作提取尾帧时允许下载的上一段视频最大字节数。",
+        json_schema_extra={"label": "续作视频大小上限", "order": 6},
     )
-    web_search: bool = Field(
-        default=False,
-        description="是否默认启用供应商联网搜索工具。",
-        json_schema_extra={"label": "默认联网搜索", "order": 8},
+    frame_extraction_timeout_seconds: int = Field(
+        default=120,
+        ge=10,
+        le=600,
+        description="FFmpeg 提取视频最后一帧的最长执行时间。",
+        json_schema_extra={"label": "尾帧提取超时（秒）", "order": 7},
     )
 
 

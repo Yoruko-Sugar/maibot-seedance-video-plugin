@@ -137,8 +137,8 @@ class DeliveryService:
             request = {}
         duration = result.get("duration") or request.get("duration") or "自动"
         lines.append(
-            f"规格：{duration} 秒｜{request.get('resolution', '720p')}｜"
-            f"{request.get('size', 'adaptive')}｜{str(request.get('output_format', 'mp4')).upper()}"
+            f"规格：{duration} 秒｜{request.get('resolution', '768P')}｜"
+            f"{request.get('size', '16:9')}｜带音轨"
         )
         return "\n".join(lines)
 

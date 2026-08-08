@@ -1,4 +1,4 @@
-"""Seedance 视频任务 SQLite 持久化。"""
+"""视频任务 SQLite 持久化。"""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""使用 MaiBot 模型优化 Seedance 视频提示词。"""
+"""使用 MaiBot 模型优化 MiniMax H3 视频提示词。"""
 
 from __future__ import annotations
 
@@ -89,4 +89,3 @@ class PromptPlanningService:
         if len(summary) > 60:
             raise PromptPlanningError("提示词优化 summary 超过 60 个字符")
         return replace(request, prompt=prompt, summary=summary or request.summary)
-

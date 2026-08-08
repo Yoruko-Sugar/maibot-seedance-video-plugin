@@ -8,6 +8,7 @@ import asyncio
 
 from .apimart_client import ApiMartClient
 from .errors import AccessDeniedError, ApiMartError, ApiMartSubmitUnknownError, JobNotFoundError, UsageLimitError
+from .frame_extractor import LastFrameExtractor
 from .jobs import VideoJobManager
 from .models import GenerationRequest, ImageWithRole, VideoOperation
 from .prompt_planner import PromptPlanningService
@@ -30,6 +31,7 @@ class VideoService:
         self.client = client
         self.planner = planner
         self.jobs = jobs
+        self.frame_extractor = LastFrameExtractor(plugin, client)
         self._submit_lock = asyncio.Lock()
 
     def is_admin(self, user_id: str) -> bool:
@@ -67,7 +69,7 @@ class VideoService:
         existing = self.repository.get_job_by_trigger(stream_id, triggering_message_id)
         if existing is not None:
             return existing, False
-        request = self.resolve_source(request, stream_id=stream_id, requester_id=requester_id)
+        request = await self.resolve_source(request, stream_id=stream_id, requester_id=requester_id)
         request = await self.planner.optimize(request, enabled=optimize_prompt)
         request.validate(max_prompt_chars=int(self.plugin.config.limits.max_prompt_chars))
         async with self._submit_lock:
@@ -117,15 +119,28 @@ class VideoService:
             self.jobs.schedule(str(job["id"]))
             return submitted, True
 
-    def resolve_source(self, request: GenerationRequest, *, stream_id: str, requester_id: str) -> GenerationRequest:
-        """解析续作、延长和编辑所引用的历史任务。"""
+    async def resolve_source(
+        self, request: GenerationRequest, *, stream_id: str, requester_id: str
+    ) -> GenerationRequest:
+        """为续作解析历史视频，并将其最后一帧绑定为新视频首帧。"""
 
-        if request.operation not in {
-            VideoOperation.CONTINUE_FROM_LAST_FRAME,
-            VideoOperation.EXTEND_VIDEO,
-            VideoOperation.EDIT_VIDEO,
-        } or request.has_media:
+        if request.operation != VideoOperation.CONTINUE_FROM_LAST_FRAME:
             return request
+        if request.image_with_roles:
+            return request
+        if request.image_urls:
+            first_frame_url = request.image_urls.pop(0)
+            if request.image_urls or request.video_urls or request.audio_urls:
+                raise ValueError("续作只能使用一张首帧图片或一段来源视频")
+            return self._bind_continuation_frame(request, first_frame_url)
+        if request.video_urls:
+            if len(request.video_urls) != 1 or request.audio_urls:
+                raise ValueError("续作只能使用一段来源视频")
+            first_frame_url = await self.frame_extractor.extract_and_upload(request.video_urls[0])
+            request.video_urls = []
+            return self._bind_continuation_frame(request, first_frame_url)
+        if request.audio_urls:
+            raise ValueError("续作不能只使用音频素材")
         source = (
             self.get_job(request.source_job_id)
             if request.source_job_id
@@ -140,25 +155,20 @@ class VideoService:
             raise JobNotFoundError("来源任务没有可用的视频结果")
         result = results[0]
         request.source_job_id = str(source["id"])
-        if request.operation == VideoOperation.CONTINUE_FROM_LAST_FRAME:
-            last_frame_url = str(result.get("last_frame_url") or "")
-            if last_frame_url:
-                request.image_with_roles = [ImageWithRole(last_frame_url, "first_frame")]
-                if "@图片1" not in request.prompt:
-                    request.prompt = f"以@图片1为首帧，连续衔接上一段视频。{request.prompt}"
-                request.size = "adaptive"
-                return request
-            request.operation = VideoOperation.EXTEND_VIDEO
-            request.extend_direction = "backward"
-        request.video_urls = [str(result["video_url"])]
+        last_frame_url = str(result.get("last_frame_url") or "")
+        if not last_frame_url:
+            video_url = str(result.get("video_url") or "")
+            if not video_url:
+                raise JobNotFoundError("来源任务没有可用于提取尾帧的视频地址")
+            last_frame_url = await self.frame_extractor.extract_and_upload(video_url)
+        return self._bind_continuation_frame(request, last_frame_url)
+
+    @staticmethod
+    def _bind_continuation_frame(request: GenerationRequest, frame_url: str) -> GenerationRequest:
+        request.image_with_roles = [ImageWithRole(frame_url, "first_frame")]
         request.size = "adaptive"
-        if request.operation == VideoOperation.EDIT_VIDEO:
-            request.duration = -1
-            if "@视频1" not in request.prompt:
-                request.prompt = f"编辑@视频1：{request.prompt}"
-        elif request.operation == VideoOperation.EXTEND_VIDEO and "@视频1" not in request.prompt:
-            direction = "向前延长" if request.extend_direction == "forward" else "向后延长"
-            request.prompt = f"{direction}@视频1：{request.prompt}"
+        if "@图片1" not in request.prompt:
+            request.prompt = f"以@图片1为首帧，连续衔接上一段视频。{request.prompt}"
         return request
 
     def get_job(self, identifier: str) -> Dict[str, Any]:
@@ -188,4 +198,3 @@ class VideoService:
             used = self.repository.count_user_jobs_since(requester_id, day_start)
             if used >= daily_limit:
                 raise UsageLimitError(f"今天的视频任务额度已用完（{used}/{daily_limit}）")
-

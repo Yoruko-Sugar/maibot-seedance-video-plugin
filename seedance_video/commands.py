@@ -36,13 +36,11 @@ HELP_RECORDS = [
     "/视频 图生 <描述>\n同一条消息附图、引用图片或附 HTTPS 图片 URL，让图片动起来。",
     "/视频 首帧 <描述>\n引用一张图片作为严格首帧；比例自动使用 adaptive。",
     "/视频 首尾帧 <描述>\n引用含两张图片的消息或提供两个 URL，按出现顺序作为首帧和尾帧。",
-    "/视频 续作 [任务ID] <描述>\n接着已完成视频继续做。省略 ID 时使用当前用户在本聊天最近完成的视频；优先尾帧续作。",
-    "/视频 延长 <向前|向后> [任务ID] <描述>\n延长已有视频；也可引用一条视频消息。",
-    "/视频 编辑 [任务ID] <描述>\n编辑已有视频，例如删除路人、替换背景；也可引用视频消息。",
+    "/视频 续作 [任务ID] <描述>\n接着已完成视频继续做。省略 ID 时使用当前用户在本聊天最近完成的视频；插件会提取上一段最后一帧作为新视频首帧。也可以直接引用一段视频。",
     "/视频 参考 <描述>\n引用图片、视频或音频进行多模态参考生成。",
-    "通用参数\n--时长 4..30|自动  --比例 16:9|4:3|1:1|3:4|9:16|21:9|自适应\n--分辨率 480p|720p  --声音 开|关  --水印 开|关  --格式 mp4|mov  --种子 <整数>  --优化 开|关",
+    "通用参数\n--时长 4..15  --比例 16:9|4:3|1:1|3:4|9:16|21:9|自适应\n--分辨率 768P|2K  --水印 开|关  --优化 开|关",
     "/视频 状态 [任务ID]\n/视频 历史 [页码]\n/视频 结果 <任务ID>\n/视频 重发 <任务ID>",
-    "自然语言示例\n“帮我做一段雨夜猫咪奔跑的视频”\n“让我引用的图片动起来”\n“接着刚才的视频继续做”\n“把上一段向后延长八秒”\n“删掉这个视频里的路人”\n“刚才的视频好了吗”\n“把上一段再发一下”",
+    "自然语言示例\n“帮我做一段雨夜猫咪奔跑的视频”\n“让我引用的图片动起来”\n“接着刚才的视频继续做，主角走进车站”\n“刚才的视频好了吗”\n“把上一段再发一下”",
 ]
 
 
@@ -85,7 +83,7 @@ class VideoCommandRouter:
         if argument.startswith("生成 "):
             return await self._submit_operation(context, VideoOperation.TEXT_TO_VIDEO, argument[3:].strip())
         if argument.startswith("图生 "):
-            return await self._submit_operation(context, VideoOperation.REFERENCE_TO_VIDEO, argument[3:].strip())
+            return await self._submit_operation(context, VideoOperation.FIRST_FRAME, argument[3:].strip())
         if argument.startswith("首尾帧 "):
             return await self._submit_operation(context, VideoOperation.FIRST_LAST_FRAME, argument[4:].strip())
         if argument.startswith("首帧 "):
@@ -94,10 +92,6 @@ class VideoCommandRouter:
             return await self._submit_operation(context, VideoOperation.REFERENCE_TO_VIDEO, argument[3:].strip())
         if argument.startswith("续作 ") or argument == "续作":
             return await self._submit_continuation(context, argument.removeprefix("续作").strip())
-        if argument.startswith("延长 "):
-            return await self._submit_extend(context, argument[3:].strip())
-        if argument.startswith("编辑 "):
-            return await self._submit_edit(context, argument[3:].strip())
         if argument == "状态" or argument.startswith("状态 "):
             return self._status(context, argument.removeprefix("状态").strip())
         if argument == "历史" or argument.startswith("历史 "):
@@ -160,37 +154,6 @@ class VideoCommandRouter:
         request.source_job_id = source_job_id
         return await self._submit(context, request, optimize=options["optimize"])
 
-    async def _submit_extend(self, context: CommandContext, argument: str) -> str:
-        prompt, options = self._parse_options(argument)
-        parts = prompt.split(maxsplit=1)
-        if not parts or parts[0] not in {"向前", "向后"}:
-            raise ValueError("延长格式：/视频 延长 <向前|向后> [任务ID] <描述>")
-        direction = "forward" if parts[0] == "向前" else "backward"
-        prompt = parts[1] if len(parts) == 2 else "保持画面、声音和动作连续"
-        source_job_id, prompt = self._pop_job_id(prompt)
-        media = await self.media_resolver.resolve(text=argument, message=context.message, stream_id=context.stream_id)
-        request = self._base_request(VideoOperation.EXTEND_VIDEO, prompt, options)
-        request.source_job_id = source_job_id
-        request.extend_direction = direction
-        request.video_urls = media["video_urls"]
-        request.size = "adaptive"
-        request.prompt = bind_media_references(request.prompt, media)
-        return await self._submit(context, request, optimize=options["optimize"])
-
-    async def _submit_edit(self, context: CommandContext, argument: str) -> str:
-        prompt, options = self._parse_options(argument)
-        source_job_id, prompt = self._pop_job_id(prompt)
-        if not prompt:
-            raise ValueError("请描述需要编辑的内容")
-        media = await self.media_resolver.resolve(text=argument, message=context.message, stream_id=context.stream_id)
-        request = self._base_request(VideoOperation.EDIT_VIDEO, prompt, options)
-        request.source_job_id = source_job_id
-        request.video_urls = media["video_urls"]
-        request.size = "adaptive"
-        request.duration = -1
-        request.prompt = bind_media_references(request.prompt, media)
-        return await self._submit(context, request, optimize=options["optimize"])
-
     async def _submit(self, context: CommandContext, request: GenerationRequest, *, optimize: bool) -> str:
         job, created = await self.service.submit(
             request,
@@ -208,7 +171,7 @@ class VideoCommandRouter:
             "🎬 视频任务已提交\n"
             f"内容：{job.get('summary') or request_data.get('prompt', '')[:60]}\n"
             f"规格：{request_data.get('duration')} 秒｜{request_data.get('resolution')}｜"
-            f"{request_data.get('size')}｜{'有声' if request_data.get('generate_audio') else '无声'}"
+            f"{request_data.get('size')}｜带音轨"
         )
 
     def _base_request(self, operation: VideoOperation, prompt: str, options: Dict[str, Any]) -> GenerationRequest:
@@ -222,12 +185,7 @@ class VideoCommandRouter:
             duration=options.get("duration", int(generation.duration)),
             size=options.get("size", str(generation.size)),
             resolution=options.get("resolution", str(generation.resolution)),
-            generate_audio=options.get("generate_audio", bool(generation.generate_audio)),
             watermark=options.get("watermark", bool(generation.watermark)),
-            output_format=options.get("output_format", str(generation.output_format)),
-            seed=options.get("seed"),
-            return_last_frame=bool(generation.return_last_frame),
-            web_search=bool(generation.web_search),
         )
 
     def _status(self, context: CommandContext, identifier: str) -> str:
@@ -325,15 +283,15 @@ class VideoCommandRouter:
 
     @staticmethod
     def _parse_options(argument: str) -> tuple[str, Dict[str, Any]]:
+        obsolete = re.search(r"--(声音|格式|种子)(?:\s+\S+)?", argument)
+        if obsolete:
+            raise ValueError(f"MiniMax H3 不支持参数 --{obsolete.group(1)}")
         options: Dict[str, Any] = {"optimize": True}
         patterns = {
-            "duration": r"--时长\s+(自动|-?\d+)",
+            "duration": r"--时长\s+(\d+)",
             "size": r"--比例\s+(自适应|adaptive|16:9|4:3|1:1|3:4|9:16|21:9)",
-            "resolution": r"--分辨率\s+(480p|720p)",
-            "generate_audio": r"--声音\s+(开|关)",
+            "resolution": r"--分辨率\s+(768P|2K)",
             "watermark": r"--水印\s+(开|关)",
-            "output_format": r"--格式\s+(mp4|mov)",
-            "seed": r"--种子\s+(-?\d+)",
             "optimize": r"--优化\s+(开|关)",
         }
         cleaned = argument
@@ -343,13 +301,11 @@ class VideoCommandRouter:
                 continue
             value: Any = match.group(1)
             if name == "duration":
-                value = -1 if value == "自动" else int(value)
+                value = int(value)
             elif name == "size":
                 value = "adaptive" if value == "自适应" else value
-            elif name in {"generate_audio", "watermark", "optimize"}:
+            elif name in {"watermark", "optimize"}:
                 value = value == "开"
-            elif name == "seed":
-                value = int(value)
             options[name] = value
             cleaned = f"{cleaned[: match.start()]} {cleaned[match.end() :]}"
         cleaned = URL_PATTERN.sub("", cleaned) if (URL_PATTERN := re.compile(r"https://[^\s]+")) else cleaned

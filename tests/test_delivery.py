@@ -19,7 +19,7 @@ class Repository:
             "short_id": "vid_ABC",
             "stream_id": "stream",
             "summary": "测试视频",
-            "request_json": '{"duration":5,"resolution":"720p","size":"9:16","output_format":"mp4"}',
+            "request_json": '{"duration":5,"resolution":"768P","size":"9:16"}',
         }
 
     def get_results(self, job_id: str) -> list[dict[str, Any]]:

@@ -1,13 +1,13 @@
 [plugin]
 enabled = true
-config_version = "0.1.1"
+config_version = "0.2.0"
 allow_private_chat = true
 allow_group_chat = true
 
 [apimart]
 base_url = "https://api.apimart.ai"
 api_key = ""
-model = "doubao-seedance-2.5"
+model = "MiniMax-H3"
 connect_timeout_seconds = 10
 request_timeout_seconds = 30
 generation_timeout_seconds = 1800
@@ -27,13 +27,12 @@ optimize_command_prompts = true
 
 [generation]
 duration = 5
-size = "adaptive"
-resolution = "720p"
-generate_audio = true
+size = "16:9"
+resolution = "768P"
 watermark = false
-output_format = "mp4"
-return_last_frame = true
-web_search = false
+ffmpeg_executable = ""
+continuation_video_max_bytes = 104857600
+frame_extraction_timeout_seconds = 120
 
 [permissions]
 access_mode = "public"

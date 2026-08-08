@@ -1,4 +1,4 @@
-"""从显式 URL、当前消息和引用消息解析 Seedance 参考素材。"""
+"""从显式 URL、当前消息和引用消息解析视频参考素材。"""
 
 from __future__ import annotations
 

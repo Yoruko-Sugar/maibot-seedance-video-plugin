@@ -37,7 +37,7 @@ class VideoJobManager:
             return
         if self._closing:
             raise RuntimeError("视频任务管理器正在关闭")
-        task = asyncio.create_task(self._track(job_id), name=f"seedance-video-{job_id[:8]}")
+        task = asyncio.create_task(self._track(job_id), name=f"minimax-h3-video-{job_id[:8]}")
         self._tasks[job_id] = task
         task.add_done_callback(lambda completed, key=job_id: self._task_done(key, completed))
 
@@ -234,4 +234,3 @@ class VideoJobManager:
         if exception is not None:
             exception_info = (type(exception), exception, exception.__traceback__)
             self.plugin.ctx.logger.error("视频后台任务未捕获异常：job=%s", job_id, exc_info=exception_info)
-

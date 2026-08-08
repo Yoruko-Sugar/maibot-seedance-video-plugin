@@ -1,4 +1,4 @@
-"""API Mart Seedance 2.5 HTTP 客户端。"""
+"""API Mart MiniMax H3 HTTP 客户端。"""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""MaiBot Seedance 视频工坊插件入口。"""
+"""MaiBot MiniMax H3 视频工坊插件入口。"""
 
 from __future__ import annotations
 
@@ -28,17 +28,17 @@ from .seedance_video.storage import VideoRepository
 
 
 TOOL_DESCRIPTION = (
-    "【唯一产物】动态视频文件。根据当前用户的明确要求生成、续作、延长或编辑视频，也可查询视频任务。"
+    "【唯一产物】动态视频文件。根据当前用户的明确要求生成或续作视频，也可查询视频任务。"
     "付费生成在后台运行，完成后自动发送到当前聊天。\n\n"
-    "【调用前提】用户最终明确想得到视频、动画、动态画面或 MV，或明确要求让图片动起来、续做/延长/编辑已有视频。"
+    "【调用前提】用户最终明确想得到视频、动画、动态画面或 MV，或明确要求让图片动起来、续做已有视频。"
     "必须依据最终产物判断，不能只因出现‘生成、制作、创作、图片、音乐’等词调用。\n"
     "【与其他媒体工具的边界】静态图片、照片、海报、封面交给生图工具；独立歌曲、音乐、歌词、音效交给声音工具。"
-    "‘画一张专辑封面’不是视频；‘生成一首歌’不是视频；‘猫唱歌的视频’和‘让图片唱歌/动起来’是视频，"
-    "需要视频内声音时设置 generate_audio=true，不要再调用声音工具。‘用这首歌做视频’只调用本工具并引用音频素材。\n"
+    "‘画一张专辑封面’不是视频；‘生成一首歌’不是视频；‘猫唱歌的视频’和‘让图片唱歌/动起来’是视频。"
+    "MiniMax H3 输出自带音轨；‘用这首歌做视频’只调用本工具并引用音频素材。\n"
     "【歧义处理】‘做一段雨夜氛围’等未说明最终媒介的请求不要调用，应先询问要图片、视频还是声音。"
     "‘写首歌并制作 MV’等多个独立付费产物不得同时创建任务，应先确认分步执行。默认一条消息只调用一个付费媒体生成工具。\n"
-    "【操作选择】generate=文生视频；animate_image=让当前或引用图片动起来；reference_generate=参考图片/视频/音频做视频；"
-    "continue_video=续做最近视频；extend_video=向前或向后延长；edit_video=修改已有视频。"
+    "【操作选择】generate=文生视频；animate_image=让当前或引用图片作为首帧动起来；"
+    "reference_generate=参考图片/视频/音频做视频；continue_video=提取最近视频尾帧后续做。"
     "‘刚才的视频/上一段’不需要猜任务 ID，source_job_id 可留空。当前消息附件和引用素材由插件依据 msg_id 自动读取，"
     "不要猜 source_message_id。每次必须传当前提出请求的用户消息 msg_id，防止重复扣费。\n"
     "【禁止调用】只讨论、评价或询问能力；假设性表达；否定请求；转述他人请求；只有素材但没有生成要求；当前消息已成功创建任务。"
@@ -52,8 +52,6 @@ TOOL_PARAMETERS = {
             "animate_image",
             "reference_generate",
             "continue_video",
-            "extend_video",
-            "edit_video",
             "get_status",
             "resend_result",
             "show_history",
@@ -70,20 +68,13 @@ TOOL_PARAMETERS = {
     },
     "source_job_id": {"type": "string", "description": "明确指定的本地 vid_ 任务 ID，可为空。"},
     "source_message_id": {"type": "string", "description": "仅在用户明确给出素材消息 ID 时填写；普通附图或引用图片留空。"},
-    "direction": {
-        "type": "string",
-        "enum": ["auto", "forward", "backward"],
-        "description": "延长方向，向前为 forward，向后为 backward。",
-    },
     "image_urls": {"type": "array", "description": "HTTPS 图片 URL 数组。"},
     "video_urls": {"type": "array", "description": "HTTPS 视频 URL 数组。"},
     "audio_urls": {"type": "array", "description": "HTTPS 音频 URL 数组。"},
-    "duration": {"type": "integer", "description": "4–30 秒，自动时长使用 -1。"},
+    "duration": {"type": "integer", "description": "MiniMax H3 输出时长，4–15 秒。"},
     "size": {"type": "string", "description": "adaptive、16:9、4:3、1:1、3:4、9:16 或 21:9。"},
-    "resolution": {"type": "string", "enum": ["480p", "720p"], "description": "输出分辨率。"},
-    "generate_audio": {"type": "boolean", "description": "是否生成视频内声音轨道；不代表生成一首可独立发送的歌曲。"},
+    "resolution": {"type": "string", "enum": ["768P", "2K"], "description": "输出分辨率。"},
     "watermark": {"type": "boolean", "description": "是否添加 AI 生成水印。"},
-    "output_format": {"type": "string", "enum": ["mp4", "mov"], "description": "输出格式。"},
 }
 
 
@@ -111,17 +102,17 @@ class SeedanceVideoPlugin(MaiBotPlugin):
             await self._initialize_runtime()
         except Exception as exc:
             self._readiness_error = f"初始化失败：{exc}"
-            self.ctx.logger.error("Seedance 视频工坊初始化失败：%s", exc, exc_info=True)
+            self.ctx.logger.error("MiniMax H3 视频工坊初始化失败：%s", exc, exc_info=True)
 
     async def _initialize_runtime(self) -> None:
         self._readiness_error = "正在初始化"
         if not self.config.plugin.enabled:
             self._readiness_error = "插件已在配置中禁用"
-            self.ctx.logger.warning("Seedance 视频工坊已在配置中禁用")
+            self.ctx.logger.warning("MiniMax H3 视频工坊已在配置中禁用")
             return
         if not str(self.config.apimart.api_key).strip():
             self._readiness_error = "未配置 API Mart API Key，请在插件配置页填写并保存"
-            self.ctx.logger.error("Seedance 视频工坊缺少 API Mart API Key，暂不初始化生成服务")
+            self.ctx.logger.error("MiniMax H3 视频工坊缺少 API Mart API Key，暂不初始化生成服务")
             return
         await self._refresh_model_tasks(validate=bool(self.config.prompt_optimizer.prompt_optimizer_enabled))
         client = ApiMartClient(self.config.apimart)
@@ -145,7 +136,7 @@ class SeedanceVideoPlugin(MaiBotPlugin):
         self._readiness_error = ""
         resumed = jobs.resume()
         self.ctx.logger.info(
-            "Seedance 视频工坊已加载：data=%s resumed=%s optimizer_model=%s",
+            "MiniMax H3 视频工坊已加载：data=%s resumed=%s optimizer_model=%s",
             self.ctx.paths.data_dir,
             resumed,
             self.config.prompt_optimizer.llm_task_name,
@@ -179,8 +170,8 @@ class SeedanceVideoPlugin(MaiBotPlugin):
                 await self._initialize_runtime()
             except Exception as exc:
                 self._readiness_error = f"配置更新后初始化失败：{exc}"
-                self.ctx.logger.error("Seedance 视频工坊配置更新后初始化失败：%s", exc, exc_info=True)
-        self.ctx.logger.info("Seedance 视频工坊配置已刷新：scope=%s version=%s", scope, version)
+                self.ctx.logger.error("MiniMax H3 视频工坊配置更新后初始化失败：%s", exc, exc_info=True)
+        self.ctx.logger.info("MiniMax H3 视频工坊配置已刷新：scope=%s version=%s", scope, version)
 
     async def _refresh_model_tasks(self, *, validate: bool) -> None:
         available = sorted(
@@ -210,7 +201,7 @@ class SeedanceVideoPlugin(MaiBotPlugin):
 
     @Command(
         "seedance_video",
-        description="Seedance 视频工坊全部指令入口",
+        description="MiniMax H3 视频工坊全部指令入口",
         pattern=r"(?s)^/视频(?:\s.*)?$",
         timeout_ms=90000,
     )
@@ -319,11 +310,9 @@ class SeedanceVideoPlugin(MaiBotPlugin):
     ) -> GenerationRequest:
         operation_map = {
             "generate": VideoOperation.TEXT_TO_VIDEO,
-            "animate_image": VideoOperation.REFERENCE_TO_VIDEO,
+            "animate_image": VideoOperation.FIRST_FRAME,
             "reference_generate": VideoOperation.REFERENCE_TO_VIDEO,
             "continue_video": VideoOperation.CONTINUE_FROM_LAST_FRAME,
-            "extend_video": VideoOperation.EXTEND_VIDEO,
-            "edit_video": VideoOperation.EDIT_VIDEO,
         }
         if action not in operation_map:
             raise ValueError(f"不支持的视频操作：{action}")
@@ -338,13 +327,8 @@ class SeedanceVideoPlugin(MaiBotPlugin):
             duration=int(kwargs.get("duration", generation.duration)),
             size=str(kwargs.get("size") or generation.size),
             resolution=str(kwargs.get("resolution") or generation.resolution),
-            generate_audio=bool(kwargs.get("generate_audio", generation.generate_audio)),
             watermark=bool(kwargs.get("watermark", generation.watermark)),
-            output_format=str(kwargs.get("output_format") or generation.output_format),
-            return_last_frame=bool(generation.return_last_frame),
-            web_search=bool(generation.web_search),
             source_job_id=str(kwargs.get("source_job_id") or ""),
-            extend_direction=str(kwargs.get("direction") or "auto"),
             image_urls=_string_list(kwargs.get("image_urls")),
             video_urls=_string_list(kwargs.get("video_urls")),
             audio_urls=_string_list(kwargs.get("audio_urls")),
@@ -366,7 +350,15 @@ class SeedanceVideoPlugin(MaiBotPlugin):
             request.operation = VideoOperation.REFERENCE_TO_VIDEO
         if action == "animate_image" and not request.image_urls:
             raise ValueError("让图片动起来需要引用图片或提供图片 URL")
-        if action in {"animate_image", "reference_generate"}:
+        if action == "animate_image":
+            if len(request.image_urls) != 1 or request.video_urls or request.audio_urls:
+                raise ValueError("让图片动起来需要且只能提供一张图片")
+            first_frame = request.image_urls.pop(0)
+            request.image_with_roles = [ImageWithRole(first_frame, "first_frame")]
+            request.size = "adaptive"
+            if "@图片1" not in request.prompt:
+                request.prompt = f"以@图片1为首帧。{request.prompt}"
+        elif action == "reference_generate":
             request.prompt = bind_media_references(
                 request.prompt,
                 {
@@ -375,19 +367,8 @@ class SeedanceVideoPlugin(MaiBotPlugin):
                     "audio_urls": request.audio_urls,
                 },
             )
-        if action == "edit_video":
-            request.size = "adaptive"
-            request.duration = -1
-        if action == "extend_video":
-            request.size = "adaptive"
         if action == "continue_video" and request.has_media:
-            if request.video_urls:
-                request.operation = VideoOperation.EXTEND_VIDEO
-                request.extend_direction = "backward"
-                request.size = "adaptive"
-                if "@视频1" not in request.prompt:
-                    request.prompt = f"向后延长@视频1：{request.prompt}"
-            elif request.image_urls:
+            if request.image_urls:
                 first_frame = request.image_urls.pop(0)
                 request.image_with_roles = [ImageWithRole(first_frame, "first_frame")]
                 request.size = "adaptive"
@@ -395,7 +376,7 @@ class SeedanceVideoPlugin(MaiBotPlugin):
                     request.prompt = f"以@图片1为首帧，连续衔接上一段视频。{request.prompt}"
         return request
 
-    @API("video_generate", description="提交 Seedance 视频任务并返回本地任务 ID。", version="1", public=True)
+    @API("video_generate", description="提交 MiniMax H3 视频任务并返回本地任务 ID。", version="1", public=True)
     async def api_video_generate(self, prompt: str, stream_id: str, requester_id: str, **kwargs: Any) -> Dict[str, Any]:
         if self._service is None:
             return {"success": False, "error": self._not_ready_message()}
@@ -423,7 +404,7 @@ class SeedanceVideoPlugin(MaiBotPlugin):
             self.ctx.logger.error("外部 API 提交视频任务失败：%s", exc, exc_info=True)
             return {"success": False, "error": str(exc)}
 
-    @API("video_task_get", description="查询 Seedance 视频任务状态和结果。", version="1", public=True)
+    @API("video_task_get", description="查询 MiniMax H3 视频任务状态和结果。", version="1", public=True)
     async def api_video_task_get(self, task_id: str) -> Dict[str, Any]:
         if self._client is None:
             return {"success": False, "error": self._not_ready_message()}
