@@ -1,6 +1,6 @@
 {
   "manifest_version": 2,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "name": "MiniMax H3 视频工坊",
   "description": "基于 API Mart MiniMax H3 的视频生成插件，支持自然语言生成、尾帧续作、多模态参考、异步恢复和结果重发。",
   "author": {

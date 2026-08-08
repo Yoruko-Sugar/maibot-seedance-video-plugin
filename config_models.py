@@ -1,8 +1,9 @@
 """MiniMax H3 视频工坊配置模型。"""
 
-from typing import ClassVar, List, Literal
+from typing import Any, ClassVar, List, Literal
 
 from maibot_sdk import Field, PluginConfigBase
+from pydantic import field_validator
 
 
 class PluginSectionConfig(PluginConfigBase):
@@ -18,7 +19,7 @@ class PluginSectionConfig(PluginConfigBase):
         json_schema_extra={"label": "启用插件", "order": 1},
     )
     config_version: str = Field(
-        default="0.2.0",
+        default="0.2.1",
         description="配置文件版本。",
         json_schema_extra={"label": "配置版本", "disabled": True, "order": 2},
     )
@@ -61,6 +62,15 @@ class ApiMartConfig(PluginConfigBase):
         description="固定使用 MiniMax H3。",
         json_schema_extra={"label": "模型标识", "disabled": True, "order": 3},
     )
+
+    @field_validator("model", mode="before")
+    @classmethod
+    def migrate_legacy_model(cls, value: Any) -> Any:
+        """把 0.1.x 保存的 Seedance 模型标识迁移到 MiniMax H3。"""
+
+        if value == "doubao-seedance-2.5":
+            return "MiniMax-H3"
+        return value
     connect_timeout_seconds: int = Field(
         default=10,
         ge=3,
@@ -188,6 +198,18 @@ class GenerationConfig(PluginConfigBase):
         description="MiniMax H3 支持 768P 和 2K，默认 768P 以降低试错成本。",
         json_schema_extra={"label": "默认分辨率", "ui_type": "select", "order": 3},
     )
+
+    @field_validator("resolution", mode="before")
+    @classmethod
+    def migrate_legacy_resolution(cls, value: Any) -> Any:
+        """将 Seedance 分辨率和 H3 的小写写法规范化。"""
+
+        normalized = str(value).strip()
+        if normalized.lower() in {"480p", "720p", "768p"}:
+            return "768P"
+        if normalized.lower() == "2k":
+            return "2K"
+        return value
     watermark: bool = Field(
         default=False,
         description="是否默认添加 AI 生成水印。",

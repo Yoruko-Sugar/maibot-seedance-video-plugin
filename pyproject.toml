@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "maibot-seedance-video-plugin"
-version = "0.2.0"
+version = "0.2.1"
 description = "基于 API Mart MiniMax H3 的 MaiBot 智能视频生成插件"
 requires-python = ">=3.12"
 dependencies = [
